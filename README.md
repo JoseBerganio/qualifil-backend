@@ -8,16 +8,16 @@ Backend for **Qualifil**, a government assistance matching and document processi
 | qualifil-mobile | Resident mobile app | Residents |
 | qualifil-web | Government web portal | Barangay personnel, LGU personnel, superadmin |
 
-**Status:** pre-v0.1.0 (planning).
+**Status:** pre-v0.1.0 (planning, scope rescoped to basic skeleton).
 
 ## Stack
 
 | Area | Choice |
 |---|---|
 | Framework | Python, Django, Django REST Framework, Django ORM |
-| Database | PostgreSQL 18 with pgvector |
+| Database | PostgreSQL 18 with pgvector (pgvector installed in v0.4) |
 | Auth | SimpleJWT (rotating refresh tokens with blacklist); Argon2id via Django password hashers |
-| Background jobs | Celery + Redis |
+| Background jobs | Celery + Redis (from v0.3) |
 | OCR | Tesseract (runs in Celery workers) |
 | AI | Dedicated FastAPI AI microservice: Qwen3-Embedding-0.6B, Qwen3-Reranker-0.6B, Claude Haiku 5.5 via an adapter |
 | File storage | S3-compatible private bucket (MinIO in development) |
@@ -49,7 +49,7 @@ qualifil-backend/
 │   ├── config/            (settings, urls, celery)
 │   ├── apps/<name>/       (models, services, selectors, views, serializers, tests)
 │   └── adapters/          (ai_client, storage, ocr)
-├── ai-service/            (FastAPI inference service)
+├── ai-service/            (FastAPI inference service), (created in v0.4)
 ├── seed/                  (JSON seed programs, loaded idempotently)
 └── docker-compose.yml
 ```

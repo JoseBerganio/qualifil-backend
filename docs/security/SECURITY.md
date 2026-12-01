@@ -35,7 +35,7 @@ Resident personal data, identification and supporting documents, eligibility and
 | Verify or flag documents | No | Scope | Escalated only | No |
 | Submit application | Own, only if `VERIFIED` | No | No | No |
 | See submitted applications | Own | Scope | Scope | No |
-| Clear or escalate application review | No | Scope | No | No |
+| Clear or escalate application review (v0.2) | No | Scope | No | No |
 | Select applicant | No | No | Scope, only when the selection guard passes | No |
 | Record distribution | No | No | Scope | No |
 | Manage programs, rules, knowledge base | No | No | Scope | No |
@@ -98,8 +98,8 @@ Every state transition, approval, selection, distribution, account provision, an
 - Automated cross-tenant tests for every list and detail endpoint (v0.1 onward, full suite in v0.5).
 - Permission matrix tests per role.
 - Residency-gate test: unverified submit returns `403` through the API directly.
-- Upload tests: wrong type, oversize, corrupted, and polyglot files.
-- Prompt-injection test cases against discovery and explanation.
+- Upload tests (v0.1): wrong type, oversize, corrupted, and polyglot files.
+- Prompt-injection (v0.4) test cases against discovery and explanation.
 - Rate-limit and token-expiry tests.
 
 ## 11. Residual risks
