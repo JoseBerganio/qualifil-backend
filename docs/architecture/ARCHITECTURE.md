@@ -44,28 +44,27 @@ Each Django app follows the same layering:
 - `models`: data and constraints only.
 - `domain`: pure Python with no ORM or network imports (state machines, rule engine, matching). Easy to unit test.
 
-External systems sit behind adapters: `ai_client`, `storage`, `ocr`. In v0.1 the AI and OCR interfaces are deterministic stubs, replaced later without changing callers.
+External systems sit behind adapters: `ai_client`, `storage`, `ocr`. In v0.1 only eligibility is stubbed. The OCR and AI adapters are introduced in v0.3 and v0.4.
 
 Scoping rule: a test walks every registered route and fails if a view returns data without going through a scoped selector.
 
 ## 4. Data model
 
-| Entity | Notes |
-|---|---|
-| LGU | Parent of barangays and programs |
-| Barangay | `lgu_id` |
-| User | `role` (RESIDENT, BARANGAY, LGU, SUPERADMIN), `lgu_id` / `barangay_id`, `account_status` |
-| ResidentProfile | 1:1 with a resident. `barangay_id`, `residency_status`, structured attributes (demographic, household, income, sector), duplicate-review flag |
-| ResidentDocument | `type`, `storage_key`, `status`, `ocr_result`, `remarks` |
-| AssistanceProgram | `lgu_id`, content, `status` (DRAFT, PUBLISHED, ARCHIVED), `external_key` (for seeds), `index_status` |
-| ProgramRule | `program_id`, `field`, `operator`, `value` |
-| ProgramDocumentRequirement | `program_id`, `document_type` |
-| KnowledgeChunk | `program_id`, text, language, embedding (pgvector), `source_version` |
-| Application | `profile_id`, `program_id`, `status`, **`barangay_review`**, `escalation_reason`, immutable `snapshot` (JSONB), **`version`**, `submitted_at` |
-| DuplicateFlag | `profile_id`, `matched_profile_id`, reasons, `status` (OPEN, CONFIRMED_DISTINCT, MERGED, REJECTED) |
-| MessageThread / Message | Scoped to a residency case or an application |
-| DistributionRecord | `application_id`, recorded by an LGU user |
-| AuditLog | Append-only: actor, role, action, entity, previous and new state, timestamp |
+| Entity | v0.1 fields | Added later |
+|---|---|---|
+| LGU | `name` | |
+| Barangay | `lgu_id`, `name` | |
+| User | `role` (RESIDENT, BARANGAY, LGU, SUPERADMIN), `lgu_id` / `barangay_id`, `account_status`, `consent_version`, `consent_at` | |
+| ResidentProfile | 1:1 user, `barangay_id`, `full_name`, `birthdate`, `address_line`, `residency_status`, `residency_remark` | Structured attributes (v0.2), duplicate flag (v0.2) |
+| ResidentDocument | `profile_id`, `type`, `storage_key`, `content_type`, `size`, `uploaded_at` | `status`, `ocr_result`, `remarks` (v0.3) |
+| AssistanceProgram | `lgu_id`, `name`, `description`, `status` (DRAFT, PUBLISHED, ARCHIVED) | `external_key` (v0.2), `index_status` (v0.4) |
+| Application | `profile_id`, `program_id`, `status`, immutable `snapshot` (JSONB), `submitted_at` | `barangay_review`, `escalation_reason`, `version` (v0.2) |
+| DistributionRecord | `application_id` (1:1), `recorded_by`, `recorded_at`, `note` | |
+| AuditLog | actor, role, action, entity, previous and new state, timestamp (append-only) | |
+| ProgramRule, ProgramDocumentRequirement | | v0.2 |
+| DuplicateFlag | | v0.2 |
+| KnowledgeChunk | | v0.4 |
+| MessageThread / Message | | v0.4 |
 
 Account status and residency status are separate. Choosing a barangay at registration does not verify residency.
 
@@ -77,13 +76,9 @@ Every transition goes through a guard function and writes an `AuditLog` entry.
 
 **DocumentStatus:** `OCR_PROCESSING → AUTO_CONSISTENT | FLAGGED_FOR_REVIEW`. Then `BRGY_VERIFIED`, `NEEDS_REPLACEMENT` (resident re-uploads), or `ESCALATED → LGU_VERIFIED`.
 
-**ApplicationStatus:** `SUBMITTED → SELECTED | NOT_SELECTED`, then `SELECTED → DISTRIBUTED`. The resident may `WITHDRAWN` before selection. Submission requires `VERIFIED` residency.
+**ApplicationStatus (v0.3.0):**
 
-**BarangayReview** (runs in parallel with the status above): `PENDING → CLEARED | ESCALATED`. Clearing requires that no document is `FLAGGED_FOR_REVIEW` or `NEEDS_REPLACEMENT`. Escalation requires a remark.
-
-**Selection guard** (LGU): residency is `VERIFIED` and either `barangay_review = CLEARED`, or `ESCALATED` with every flagged document `LGU_VERIFIED`. Otherwise `409` with a reason code. Applications are visible to barangay and LGU from `SUBMITTED`.
-
-**Concurrency:** mutating application endpoints require the current `version`. A stale version returns `409`.
+**Selection (v0.1):** LGU may select only an application in `SUBMITTED` whose resident is `VERIFIED`. Otherwise `409`. The full barangay-review guard and `version` concurrency arrive in v0.2.
 
 ## 6. Core flows
 
@@ -131,7 +126,7 @@ Django validates every response (schema, IDs exist, languages match) before usin
 
 ## 9. Deployment
 
-Docker Compose services: `nginx`, `api`, `worker`, `ai-service`, `postgres`, `redis`, `minio` (dev). GitHub Actions: lint, tests, migration check, OpenAPI drift check, dependency scan, image build. The audit table is protected by a PostgreSQL trigger that rejects `UPDATE` and `DELETE`.
+Docker Compose services: v0.1: api, postgres, minio. v0.3 adds redis and worker. v0.4 adds ai-service. nginx added when HTTPS termination is needed (v0.5 at latest). The audit table is protected by a PostgreSQL trigger that rejects `UPDATE` and `DELETE`.
 
 ## 10. Decisions
 
@@ -155,9 +150,11 @@ Docker Compose services: `nginx`, `api`, `worker`, `ai-service`, `postgres`, `re
 | 016 | AI service lives in `qualifil-backend/ai-service/`; internal, stateless, no DB or documents | Proposed |
 | 017 | Postgres is source of truth; JSON seed bootstraps; knowledge JSON generated on publish | Proposed |
 | 018 | S3-compatible private bucket; uploads and downloads through authorized API | Proposed |
-| 019 | Applications visible to barangay and LGU simultaneously; distinct authority; selection gated by barangay review | Proposed (validate in interviews) |
+| 019 | Applications visible to barangay and LGU simultaneously; distinct authority; selection gated by barangay review | Proposed (deferred to v0.2; validate in interviews) |
 | 020 | Messaging: resident↔barangay and barangay↔LGU; no resident↔LGU | Established |
 | 021 | Superadmin audit view shows redacted technical metadata only | Established |
+| 022 | v0.1.0 is a basic skeleton; models grow by additive migrations | Established |
+| 023 | Nginx and MinIO are deployment details outside tech-stack.docx; add them there | Proposed |
 
 ## 11. Open questions
 

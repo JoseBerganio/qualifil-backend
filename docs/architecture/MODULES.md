@@ -10,19 +10,19 @@
 | `audit` | Append-only audit log, query endpoints | v0.1 (viewer v0.5) |
 | `residents` | Profile, residency state machine, registration, consent | v0.1 (attributes v0.2) |
 | `duplicates` | Duplicate detection and review | v0.2 |
-| `documents` | Upload, validation, storage adapter, authorized retrieval, document state | v0.1 |
-| `ocr` | Preprocessing, Tesseract, field parsers, consistency checks, Celery tasks | stub v0.1, real v0.3 |
+| `documents` | Upload, validation, storage adapter, authorized retrieval, document state | v0.1 (status machine v0.3) |
+| `ocr` | Preprocessing, Tesseract, field parsers, consistency checks, Celery tasks | v0.3 (no stub) |
 | `programs` | Programs, rules, requirements, publish, seed loader | v0.1 (rules v0.2) |
 | `eligibility` | Pure rule engine and field catalog | stub v0.1, real v0.2 |
 | `knowledge` | Knowledge JSON, chunking, indexing, vector retrieval | v0.4 |
-| `discovery` | Orchestrates intent, retrieval, rerank, explanation, fallback | stub v0.1, real v0.4 |
-| `applications` | Application, snapshot, status, barangay review, concurrency version | v0.1 |
-| `review` | Clear, escalate, select, exports | v0.1 (exports v0.2) |
+| `discovery` | Orchestrates intent, retrieval, rerank, explanation, fallback | v0.4 (no stub) |
+| `applications` | Application, snapshot, status, barangay review, concurrency version | v0.1 (review track and version v0.2) |
+| `review` | Clear, escalate, select, exports | select v0.1; clear/escalate and exports v0.2 |
 | `distribution` | Distribution records | v0.1 |
 | `messaging` | Case-scoped threads | v0.4 |
 | `dashboard` | Role-scoped summary counts | v0.5 |
 
-Adapters in `backend/adapters/`: `ai_client` (calls the AI service), `storage` (S3), `ocr` (Tesseract).
+Adapters in ai_client (v0.4), storage (v0.1), ocr (v0.3).
 
 ## AI service (`ai-service/`)
 

@@ -14,7 +14,7 @@ Per-sprint detail goes in `sprint/SPRINT-XX.md`. This file is the overview.
 
 | Milestone | After | Check |
 |---|---|---|
-| M1 | v0.1.0 | Resident registers, gets approved, submits; barangay clears; LGU selects; distribution recorded, on real devices |
+Resident registers, gets approved, submits; LGU selects; distribution recorded, on real devices (remove "barangay clears")
 | M2 | v0.2.0 | LGU builds a multi-rule program; resident sees met / unmet / unknown |
 | M3 | v0.3.0 | Flagged document, correction remark, re-upload, verification loop |
 | M4 | v0.4.0 | A program published in the portal is discoverable by natural-language query in all three languages |
@@ -22,37 +22,55 @@ Per-sprint detail goes in `sprint/SPRINT-XX.md`. This file is the overview.
 
 ---
 
-## v0.1.0: Walking skeleton
+## v0.1.0: Walking skeleton (basic)
 
-Large sprint, so two internal checkpoints.
+Goal: one resident can register, get verified, submit, be selected, and be marked distributed, entirely through the API, with tenancy and audit correct from day one. Models are deliberately minimal and grow by additive migrations in later sprints.
 
-**Checkpoint A: foundation**
-- Repo, Docker Compose (`api`, `postgres`, `redis`, `minio`, `nginx`), GitHub Actions (lint, tests, migration check, OpenAPI drift check).
-- Django project, apps from MODULES.md, error model, drf-spectacular.
-- **Endpoint inventory** in the OpenAPI file (register, login, profile, residency actions, documents, programs CRUD and publish, application submit, review clear and escalate, select, distribution, account provisioning). This is the v0.1 definition of done for client teams.
-- Models: LGU, Barangay, User, ResidentProfile, AssistanceProgram, ResidentDocument, Application, DistributionRecord, AuditLog.
-- Argon2 hasher, SimpleJWT with rotation and blacklist, RBAC, scoped querysets with the route-scan test.
+**Checkpoint A: foundation (thin vertical slice first)**
+- Repo, Docker Compose (`api`, `postgres`, `minio`), GitHub Actions (lint, tests, migration check, OpenAPI drift check).
+- Django project, `core`, `accounts`, `orgs`, `audit` apps. Error model (problem+json), drf-spectacular.
+- Models: LGU, Barangay, User, AuditLog.
+- Argon2 hasher, SimpleJWT with rotation and blacklist, role permissions, scoped querysets.
 - Audit log with the `UPDATE` / `DELETE` rejection trigger.
+- **Slice proof before anything else:** register, login, one scoped read (`GET /me`), one audit entry written.
+- Route-scan test (every route must use a scoped selector or be explicitly allowlisted).
 
 **Checkpoint B: flow**
-- Registration with consent record. Residency state machine including `NEEDS_CORRECTION`.
-- Authenticated multipart upload to the S3 adapter, re-encoding, role-gated retrieval with audit.
-- Submit with the server-side residency gate and a basic snapshot.
-- `barangay_review` (clear, escalate with remark), selection guard returning `409` with reason codes, application `version` checks.
-- Distribution endpoints, superadmin provisioning blocked from operational routes.
-- Deterministic stubs for `DiscoveryService`, `EligibilityEngine`, `OCRService`.
+- Models: ResidentProfile, ResidentDocument, AssistanceProgram, Application, DistributionRecord.
+- Registration with consent version and timestamp. Residency state machine (all five states).
+- Authenticated multipart upload to the S3 adapter, content-type sniffing, size cap, random object names, role-gated download with audit.
+- Program create, edit, publish (basic fields only). Published-program list for residents.
+- Eligibility **stub** endpoint (fixed `met` / `unmet` / `unknown` per program, clearly marked fake).
+- Application submit with the server-side residency gate and a basic snapshot (profile fields, program id and name).
+- LGU select / not select (rule: status `SUBMITTED` and residency `VERIFIED`). Barangay has read-only application list.
+- Distribution record endpoint. Superadmin provisioning, blocked from operational routes.
+
+**Out of scope (moved)**
+| Item | Moves to |
+|---|---|
+| `barangay_review` (clear / escalate), selection guard `409` reason codes | v0.2.0 |
+| Application `version` concurrency, `Idempotency-Key` | v0.2.0 |
+| Structured profile attributes, `ProgramRule`, `ProgramDocumentRequirement` | v0.2.0 |
+| `DuplicateFlag` | v0.2.0 |
+| Document `status`, `ocr_result`, remarks, Redis, Celery, Tesseract | v0.3.0 |
+| `KnowledgeChunk`, pgvector, `index_status`, `external_key`, AI service | v0.4.0 |
+| Messaging, Nginx, rate limiting, dashboards | v0.4.0 / v0.5.0 |
 
 **Exit criteria**
 - Unverified resident gets `403` on submit through the raw API.
 - Barangay users cannot read or mutate records outside their `barangay_id`.
-- LGU cannot select an application whose barangay review is not cleared (or resolved after escalation).
-- A stale application `version` returns `409`.
-- Superadmin can provision accounts but cannot approve or select.
-- Every state transition writes an audit entry.
-- The full flow runs end to end against stubs.
+- LGU users cannot read or mutate records outside their `lgu_id`.
+- Superadmin can provision accounts but gets `403` on resident, application, and selection routes.
+- Every state transition writes an audit entry; `UPDATE` / `DELETE` on audit rows is rejected by the database.
+- The full flow (register, upload, approve, submit, select, distribute) runs end to end through the API.
 
 ## v0.2.0: Rule engine, duplicates, snapshots, exports
 
+Note: this sprint is now heavy. If it slips, split into v0.2.0 (rules, snapshots, exports) and v0.2.1 (duplicates, review track, concurrency)
+
+- `barangay_review` (`PENDING`, `CLEARED`, `ESCALATED`; escalation requires a remark) and the selection guard with `409` reason codes.
+- Application `version` check (stale version returns `409`) and `Idempotency-Key` on submit.
+- Structured profile attributes (demographic, household, income, sector) added by migration.
 - Field catalog and `ProgramRule` operators (`==`, `!=`, `<`, `<=`, `>`, `>=`, `IN`, `EXISTS`). Derived values (such as age) computed from birthdate.
 - `ProgramDocumentRequirement`. `EligibilityEngine.evaluate()` with `met` / `unmet` / `unknown` and reason codes.
 - `seed_programs` command (idempotent). Seeds come from three to five real programs gathered in interviews. Extend operators now if they need more.
@@ -68,6 +86,7 @@ Large sprint, so two internal checkpoints.
 
 ## v0.3.0: Async OCR and consistency pipeline
 
+- Add Redis and the Celery worker to Compose. Add document status, ocr_result, remarks fields by migration.
 - Celery workers with Tesseract (English and Filipino). Upload returns `202`.
 - Preprocessing (grayscale, deskew, adaptive threshold), per-document-type field parsers.
 - Name normalization (middle names, suffixes, Ñ), fuzzy matching for names and addresses.
