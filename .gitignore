@@ -1,0 +1,42 @@
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Python Bytecode & Caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Virtual Environments
+venv/
+.venv/
+env/
+ENV/
+
+# Django Local Files
+*.sqlite3
+*.sqlite3-journal
+staticfiles/
+media/
+local_settings.py
+
+# Testing & Tooling
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Local AI / Model Caches (if downloaded locally inside the repo)
+.cache/
+models/
+*.bin
+*.safetensors
+
+# IDE & OS Files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
